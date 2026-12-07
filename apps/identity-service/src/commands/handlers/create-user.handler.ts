@@ -1,11 +1,20 @@
 import { CommandHandler } from '@nestjs/cqrs';
 import { Inject } from '@nestjs/common';
+import { randomBytes, randomUUID } from 'crypto';
 import { BaseCommandHandler } from '@electronic-shop/framework-command';
 import { CreateUserCommand } from '../impl/create-user.command.js';
 import { prisma } from '../../database/client.js';
 import { ICommandResponse, ErrorCode } from '@electronic-shop/types';
 import bcrypt from 'bcryptjs';
 import { EventBus } from '@electronic-shop/framework-event';
+import { canAssignRole, isAssignableRole } from '../../common/role-assignment.js';
+
+const DEFAULT_INVITE_TTL_HOURS = 72;
+
+function getFrontendUrl(): string | null {
+  const url = process.env.FRONTEND_URL;
+  return url ? url.replace(/\/$/, '') : null;
+}
 
 @CommandHandler(CreateUserCommand)
 export class CreateUserHandler extends BaseCommandHandler<CreateUserCommand> {
@@ -18,13 +27,67 @@ export class CreateUserHandler extends BaseCommandHandler<CreateUserCommand> {
     const traceId = context?.traceId || 'unknown';
 
     try {
-      const tenantId = payload?.tenantId || context?.tenantId;
-      if (!tenantId || !payload?.email || !payload?.password || !payload?.firstName || !payload?.lastName) {
+      // The tenant always comes from the verified caller, never from the payload:
+      // a payload tenantId would let an admin of one tenant create users in another.
+      const tenantId = context?.tenantId;
+      const actorId = context?.userId;
+      if (!tenantId || !actorId) {
         return {
           status: 'error',
           traceId,
-          message: 'Email, password, first name, and last name are required',
+          message: 'Authenticated tenant context is required',
+          errorCode: ErrorCode.UNAUTHORIZED
+        };
+      }
+
+      if (!payload?.email || !payload?.firstName || !payload?.lastName) {
+        return {
+          status: 'error',
+          traceId,
+          message: 'Email, first name, and last name are required',
           errorCode: ErrorCode.VALIDATION_ERROR
+        };
+      }
+
+      const role = payload.role ?? 'STAFF';
+      if (!isAssignableRole(role)) {
+        return {
+          status: 'error',
+          traceId,
+          message: `Invalid role '${String(role)}'`,
+          errorCode: ErrorCode.VALIDATION_ERROR
+        };
+      }
+
+      const actor = await prisma.user.findUnique({
+        where: { id: actorId },
+        select: { id: true, tenantId: true, role: true, status: true }
+      });
+      if (!actor || actor.tenantId !== tenantId || actor.status !== 'ACTIVE') {
+        return {
+          status: 'error',
+          traceId,
+          message: 'Not allowed to create users in this tenant',
+          errorCode: ErrorCode.FORBIDDEN
+        };
+      }
+
+      if (!canAssignRole(actor.role, role)) {
+        return {
+          status: 'error',
+          traceId,
+          message: `Role '${actor.role}' cannot create users with role '${role}'`,
+          errorCode: ErrorCode.FORBIDDEN
+        };
+      }
+
+      const frontendUrl = getFrontendUrl();
+      if (!frontendUrl) {
+        return {
+          status: 'error',
+          traceId,
+          message: 'FRONTEND_URL is not configured; cannot send the invitation link',
+          errorCode: ErrorCode.INTERNAL_ERROR
         };
       }
 
@@ -41,18 +104,36 @@ export class CreateUserHandler extends BaseCommandHandler<CreateUserCommand> {
         };
       }
 
-      const hashedPassword = await bcrypt.hash(payload.password, 10);
+      // The new user never receives a password. They get a single-use link to
+      // set their own; this random password only fills the required column.
+      const hashedPassword = await bcrypt.hash(randomBytes(32).toString('base64'), 10);
+      const inviteToken = randomUUID();
+      const ttlHours = Number(process.env.STAFF_INVITE_TOKEN_TTL_HOURS || DEFAULT_INVITE_TTL_HOURS);
+      const inviteExpiresAt = new Date(Date.now() + ttlHours * 60 * 60 * 1000);
 
-      const user = await prisma.user.create({
-        data: {
-          tenantId,
-          email: payload.email,
-          password: hashedPassword,
-          firstName: payload.firstName,
-          lastName: payload.lastName,
-          role: payload.role || 'STAFF',
-          status: 'ACTIVE',
-        }
+      const user = await prisma.$transaction(async (tx) => {
+        const created = await tx.user.create({
+          data: {
+            tenantId,
+            email: payload.email,
+            password: hashedPassword,
+            firstName: payload.firstName,
+            lastName: payload.lastName,
+            role,
+            status: 'ACTIVE',
+          }
+        });
+        // Reuses the reset-password flow (ResetPassword accepts PASSWORD_RESET tokens).
+        await tx.token.create({
+          data: {
+            userId: created.id,
+            token: inviteToken,
+            type: 'PASSWORD_RESET',
+            expiresAt: inviteExpiresAt,
+            used: false,
+          }
+        });
+        return created;
       });
 
       // Log audit action
@@ -60,18 +141,17 @@ export class CreateUserHandler extends BaseCommandHandler<CreateUserCommand> {
         await prisma.permissionAuditLog.create({
           data: {
             tenantId,
-            actorId: context?.userId || user.id,
+            actorId,
             targetUserId: user.id,
             action: 'CreateUser',
             traceId: context?.traceId || null,
-            reason: JSON.stringify({ email: payload.email, role: payload.role || 'STAFF' })
+            reason: JSON.stringify({ email: payload.email, role })
           }
         });
       } catch (auditError) {
         console.error('Failed to log audit action:', auditError);
       }
 
-      // Publish UserCreated event (including password for staff invitation email)
       await this.eventBus.publish(
         {
           eventType: 'UserCreated',
@@ -85,7 +165,8 @@ export class CreateUserHandler extends BaseCommandHandler<CreateUserCommand> {
             lastName: user.lastName,
             role: user.role,
             status: user.status,
-            password: payload.password,
+            setPasswordUrl: `${frontendUrl}/auth/reset-password?token=${encodeURIComponent(inviteToken)}`,
+            setPasswordExpiresAt: inviteExpiresAt.toISOString(),
           },
           timestamp: new Date().toISOString(),
           correlationId: traceId,
@@ -97,7 +178,7 @@ export class CreateUserHandler extends BaseCommandHandler<CreateUserCommand> {
       return {
         status: 'success',
         traceId,
-        data: { ...safeUser, password: payload.password }
+        data: safeUser
       };
     } catch (error: any) {
       return {

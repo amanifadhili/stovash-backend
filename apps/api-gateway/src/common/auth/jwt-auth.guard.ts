@@ -77,7 +77,7 @@ export class JwtAuthGuard implements CanActivate {
         const subscriptionResponse = await firstValueFrom(
           this.tenantClient.send(
             { cmd: 'GetTenantSubscription' },
-            { payload: { tenantId: user.tenantId }, context: { traceId: request.context?.traceId } }
+            { payload: { tenantId: user.tenantId }, context: { tenantId: user.tenantId, traceId: request.context?.traceId } }
           )
         );
 

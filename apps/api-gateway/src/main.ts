@@ -9,6 +9,7 @@ import rateLimit from 'express-rate-limit';
 import { initializeTracing } from '@electronic-shop/tracing';
 import { logger } from '@electronic-shop/logging';
 import { isGatewayOwnedPath } from './common/gateway-owned-path.js';
+import { getJwtSecret } from '@electronic-shop/types';
 import {
   DEFAULT_JSON_LIMIT,
   UPLOAD_JSON_LIMIT,
@@ -18,6 +19,8 @@ import {
 } from './common/json-body-limit.js';
 
 async function bootstrap() {
+  // Fail fast: a missing or placeholder JWT_SECRET would let anyone forge tokens.
+  getJwtSecret();
   // Initialize OpenTelemetry tracing
   initializeTracing('api-gateway');
 

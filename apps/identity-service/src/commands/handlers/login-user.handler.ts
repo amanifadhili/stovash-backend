@@ -2,7 +2,7 @@ import { CommandHandler } from '@nestjs/cqrs';
 import { BaseCommandHandler } from '@electronic-shop/framework-command';
 import { LoginUserCommand } from '../impl/login-user.command.js';
 import { prisma } from '../../database/client.js';
-import { ICommandResponse, ErrorCode } from '@electronic-shop/types';
+import { ICommandResponse, ErrorCode, getJwtSecret, JWT_ALGORITHM } from '@electronic-shop/types';
 import * as bcrypt from 'bcryptjs';
 import * as jwt from 'jsonwebtoken';
 
@@ -67,8 +67,8 @@ export class LoginUserHandler extends BaseCommandHandler<LoginUserCommand> {
           role: user.role,
           tenantId: user.tenantId
         },
-        process.env.JWT_SECRET || 'dev-secret-key',
-        { expiresIn: '1d' }
+        getJwtSecret(),
+        { expiresIn: '1d', algorithm: JWT_ALGORITHM }
       );
 
       return {

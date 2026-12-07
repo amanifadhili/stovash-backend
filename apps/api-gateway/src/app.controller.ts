@@ -571,7 +571,7 @@ export class AppController {
     }
 
     try {
-      if (['CreateTenant', 'CreateUser', 'LoginUser', 'GetUsers', 'GetPermissionTemplates', 'CreatePermissionTemplate', 'UpdatePermissionTemplate', 'DeletePermissionTemplate', 'AssignTemplateToUser', 'SetUserPermissionOverride', 'RemoveUserPermissionOverride', 'GetUserEffectivePermissions', 'GetPermissionAuditLogs', 'handle_google_user', 'create_session', 'get_user_from_session', 'delete_session', 'CompleteGoogleOnboarding', 'RequestPasswordReset', 'ResetPassword'].includes(cmd)) {
+      if (['CreateTenant', 'CreateUser', 'LoginUser', 'GetUsers', 'GetPermissionTemplates', 'CreatePermissionTemplate', 'UpdatePermissionTemplate', 'DeletePermissionTemplate', 'AssignTemplateToUser', 'SetUserPermissionOverride', 'RemoveUserPermissionOverride', 'GetUserEffectivePermissions', 'GetPermissionAuditLogs', 'CompleteGoogleOnboarding', 'RequestPasswordReset', 'ResetPassword'].includes(cmd)) {
         const result = await firstValueFrom(this.identityClient.send({ cmd }, { payload, context }));
         observeGatewayCommand(cmd, 'success', started);
         return result;

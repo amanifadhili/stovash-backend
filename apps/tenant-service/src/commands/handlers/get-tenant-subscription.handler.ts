@@ -11,7 +11,8 @@ export class GetTenantSubscriptionHandler extends BaseCommandHandler<GetTenantSu
     const traceId = context?.traceId || 'unknown';
 
     try {
-      const tenantId = payload?.tenantId || context?.tenantId;
+      // The gateway sets context.tenantId from the verified user; never let the payload override it.
+      const tenantId = context?.tenantId || payload?.tenantId;
       if (!tenantId) {
         return {
           status: 'error',

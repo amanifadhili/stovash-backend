@@ -2,6 +2,7 @@ import { Controller, Get, Query, Req, Res, UnauthorizedException } from '@nestjs
 import { Request, Response } from 'express';
 import { GoogleAuthService } from './google-auth.service.js';
 import jwt from 'jsonwebtoken';
+import { getJwtSecret, JWT_ALGORITHM } from '@electronic-shop/types';
 
 function parseCookies(header: string | undefined): Record<string, string> {
   const cookies: Record<string, string> = {};
@@ -104,8 +105,8 @@ export class GoogleAuthController {
 
     const accessToken = jwt.sign(
       { sub: user.id, email: user.email, role: user.role, tenantId: user.tenantId },
-      process.env.JWT_SECRET || 'dev-secret-key',
-      { expiresIn: '1d' },
+      getJwtSecret(),
+      { expiresIn: '1d', algorithm: JWT_ALGORITHM },
     );
 
     return { user, accessToken };

@@ -3,7 +3,7 @@ import { Inject } from '@nestjs/common';
 import { BaseCommandHandler } from '@electronic-shop/framework-command';
 import { CreateTenantCommand } from '../impl/create-tenant.command.js';
 import { prisma } from '../../database/client.js';
-import { ICommandResponse, ErrorCode } from '@electronic-shop/types';
+import { ICommandResponse, ErrorCode, getJwtSecret, JWT_ALGORITHM } from '@electronic-shop/types';
 import bcrypt from 'bcryptjs';
 import jwt from 'jsonwebtoken';
 import { EventBus } from '@electronic-shop/framework-event';
@@ -112,8 +112,8 @@ export class CreateTenantHandler extends BaseCommandHandler<CreateTenantCommand>
           role: user.role,
           tenantId
         },
-        process.env.JWT_SECRET || 'dev-secret-key',
-        { expiresIn: '1d' }
+        getJwtSecret(),
+        { expiresIn: '1d', algorithm: JWT_ALGORITHM }
       );
 
       return {

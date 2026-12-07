@@ -1,8 +1,11 @@
 import { NestFactory } from '@nestjs/core';
 import { MicroserviceOptions, Transport } from '@nestjs/microservices';
 import { IdentityServiceModule } from './identity-service.module.js';
+import { getJwtSecret } from '@electronic-shop/types';
 
 async function bootstrap() {
+  // Fail fast: a missing or placeholder JWT_SECRET would let anyone forge tokens.
+  getJwtSecret();
   const app = await NestFactory.createMicroservice<MicroserviceOptions>(
     IdentityServiceModule,
     {

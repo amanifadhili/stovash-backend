@@ -11,7 +11,8 @@ export class CreateStaffHandler extends BaseCommandHandler<CreateStaffCommand> {
     const traceId = context?.traceId || 'unknown';
 
     try {
-      const tenantId = payload?.tenantId || context?.tenantId;
+      // The gateway sets context.tenantId from the verified user; never let the payload override it.
+      const tenantId = context?.tenantId || payload?.tenantId;
       const shopId = payload?.shopId || context?.shopId;
       if (!tenantId || !shopId || !payload?.userId || !payload?.firstName || !payload?.lastName || !payload?.email) {
         return {
@@ -19,6 +20,17 @@ export class CreateStaffHandler extends BaseCommandHandler<CreateStaffCommand> {
           traceId,
           message: 'Shop, user, first name, last name, and email are required',
           errorCode: ErrorCode.VALIDATION_ERROR
+        };
+      }
+
+      // shopId comes from the client: it must belong to the caller's tenant.
+      const shop = await prisma.shop.findFirst({ where: { id: shopId, tenantId }, select: { id: true } });
+      if (!shop) {
+        return {
+          status: 'error',
+          traceId,
+          message: 'Shop not found',
+          errorCode: ErrorCode.NOT_FOUND
         };
       }
 

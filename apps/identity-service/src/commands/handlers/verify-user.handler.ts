@@ -2,7 +2,7 @@ import { CommandHandler } from '@nestjs/cqrs';
 import { BaseCommandHandler } from '@electronic-shop/framework-command';
 import { VerifyUserCommand } from '../impl/verify-user.command.js';
 import { prisma } from '../../database/client.js';
-import { ICommandResponse, ErrorCode } from '@electronic-shop/types';
+import { ICommandResponse, ErrorCode, getJwtSecret, JWT_ALGORITHM } from '@electronic-shop/types';
 import * as jwt from 'jsonwebtoken';
 
 @CommandHandler(VerifyUserCommand)
@@ -23,7 +23,8 @@ export class VerifyUserHandler extends BaseCommandHandler<VerifyUserCommand> {
 
       const decodedToken = jwt.verify(
         payload.token,
-        process.env.JWT_SECRET || 'dev-secret-key'
+        getJwtSecret(),
+        { algorithms: [JWT_ALGORITHM] }
       ) as any;
 
       const user = await prisma.user.findUnique({

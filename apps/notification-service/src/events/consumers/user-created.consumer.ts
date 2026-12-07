@@ -1,7 +1,7 @@
 import { EmailNotificationProvider } from '../../providers/email-notification.provider.js';
 
 /**
- * Sends a welcome/credentials email when a new staff user is created
+ * Sends a welcome email with a set-password link when a new staff user is created
  * via the admin invite flow (CreateUser → CreateStaff).
  */
 export const userCreatedConsumer = async (event: any): Promise<void> => {
@@ -14,9 +14,10 @@ export const userCreatedConsumer = async (event: any): Promise<void> => {
       return;
     }
 
-    const password = payload?.password;
-    if (!password) {
-      console.error(`UserCreated event for "${aggregateId}" has no password payload; skipping invitation email`);
+    // Events carry a single-use set-password link, never a password.
+    const setPasswordUrl = payload?.setPasswordUrl;
+    if (!setPasswordUrl) {
+      console.error(`UserCreated event for "${aggregateId}" has no setPasswordUrl; skipping invitation email`);
       return;
     }
 
@@ -32,7 +33,8 @@ export const userCreatedConsumer = async (event: any): Promise<void> => {
       data: {
         firstName,
         email,
-        password,
+        setPasswordUrl,
+        expiresAt: payload?.setPasswordExpiresAt,
         role,
         loginUrl,
       },

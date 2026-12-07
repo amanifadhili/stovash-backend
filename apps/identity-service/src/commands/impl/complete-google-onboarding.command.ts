@@ -1,5 +1,5 @@
 import { BaseCommand } from '@electronic-shop/framework-command';
-import { ICommandResponse, ErrorCode } from '@electronic-shop/types';
+import { ICommandResponse, ErrorCode, getJwtSecret, JWT_ALGORITHM } from '@electronic-shop/types';
 import { CommandHandler } from '@nestjs/cqrs';
 import { Inject } from '@nestjs/common';
 import { BaseCommandHandler } from '@electronic-shop/framework-command';
@@ -52,8 +52,8 @@ export class CompleteGoogleOnboardingHandler extends BaseCommandHandler<Complete
       if (user.tenantId) {
         const accessToken = jwt.sign(
           { sub: user.id, email: user.email, role: user.role, tenantId: user.tenantId },
-          process.env.JWT_SECRET || 'dev-secret-key',
-          { expiresIn: '1d' },
+          getJwtSecret(),
+          { expiresIn: '1d', algorithm: JWT_ALGORITHM },
         );
 
         return {
@@ -114,8 +114,8 @@ export class CompleteGoogleOnboardingHandler extends BaseCommandHandler<Complete
 
       const accessToken = jwt.sign(
         { sub: user.id, email: user.email, role: 'ADMIN', tenantId },
-        process.env.JWT_SECRET || 'dev-secret-key',
-        { expiresIn: '1d' },
+        getJwtSecret(),
+        { expiresIn: '1d', algorithm: JWT_ALGORITHM },
       );
 
       return {

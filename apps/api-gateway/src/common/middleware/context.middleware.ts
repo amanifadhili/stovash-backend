@@ -14,11 +14,13 @@ export class ContextMiddleware implements NestMiddleware {
     // Set response header
     res.setHeader('x-trace-id', traceId);
     
-    // Parse context from headers (simulating API Gateway validation)
+    // tenantId and userId are never taken from client headers: JwtAuthGuard
+    // overwrites them from the verified user. These placeholders only reach
+    // public commands (login, registration, password reset).
     req.context = {
-      tenantId: req.headers['x-tenant-id'] || 'default-tenant',
+      tenantId: 'default-tenant',
       shopId: req.headers['x-shop-id'] || 'default-shop',
-      userId: req.headers['x-user-id'] || 'system',
+      userId: 'system',
       workPeriodId: req.headers['x-work-period-id'] || null,
       traceId: traceId,
     };
