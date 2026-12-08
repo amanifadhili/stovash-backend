@@ -34,16 +34,16 @@ export class ReadinessService {
 
   private getTargets(): DependencyTarget[] {
     return [
-      { name: 'identity', host: '127.0.0.1', port: Number(process.env.IDENTITY_SERVICE_PORT || 3002) },
-      { name: 'accounting', host: '127.0.0.1', port: Number(process.env.ACCOUNTING_SERVICE_PORT || 3003) },
-      { name: 'inventory', host: '127.0.0.1', port: Number(process.env.INVENTORY_SERVICE_PORT || 3004) },
-      { name: 'sales', host: '127.0.0.1', port: Number(process.env.SALES_SERVICE_PORT || 3005) },
-      { name: 'treasury', host: '127.0.0.1', port: Number(process.env.TREASURY_SERVICE_PORT || 3006) },
-      { name: 'purchase', host: '127.0.0.1', port: Number(process.env.PURCHASE_SERVICE_PORT || 3007) },
-      { name: 'tenant', host: '127.0.0.1', port: Number(process.env.TENANT_SERVICE_PORT || 3008) },
-      { name: 'supplier', host: '127.0.0.1', port: Number(process.env.SUPPLIER_SERVICE_PORT || 3012) },
-      { name: 'customer', host: '127.0.0.1', port: Number(process.env.CUSTOMER_SERVICE_PORT || 3011) },
-      { name: 'notification', host: '127.0.0.1', port: Number(process.env.NOTIFICATION_SERVICE_PORT || 3013) },
+      { name: 'identity', host: '127.0.0.1', port: Number(process.env.IDENTITY_SERVICE_PORT || 5052) },
+      { name: 'accounting', host: '127.0.0.1', port: Number(process.env.ACCOUNTING_SERVICE_PORT || 5053) },
+      { name: 'inventory', host: '127.0.0.1', port: Number(process.env.INVENTORY_SERVICE_PORT || 5055) },
+      { name: 'sales', host: '127.0.0.1', port: Number(process.env.SALES_SERVICE_PORT || 5056) },
+      { name: 'treasury', host: '127.0.0.1', port: Number(process.env.TREASURY_SERVICE_PORT || 5058) },
+      { name: 'purchase', host: '127.0.0.1', port: Number(process.env.PURCHASE_SERVICE_PORT || 5057) },
+      { name: 'tenant', host: '127.0.0.1', port: Number(process.env.TENANT_SERVICE_PORT || 5059) },
+      { name: 'supplier', host: '127.0.0.1', port: Number(process.env.SUPPLIER_SERVICE_PORT || 5064) },
+      { name: 'customer', host: '127.0.0.1', port: Number(process.env.CUSTOMER_SERVICE_PORT || 5054) },
+      { name: 'notification', host: '127.0.0.1', port: Number(process.env.NOTIFICATION_SERVICE_PORT || 5060) },
     ];
   }
 

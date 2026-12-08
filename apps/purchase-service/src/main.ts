@@ -8,7 +8,7 @@ async function bootstrap() {
     {
       transport: Transport.TCP,
       options: {
-        host: process.env.PURCHASE_SERVICE_HOST || '0.0.0.0',
+        host: process.env.PURCHASE_SERVICE_HOST || '127.0.0.1',
         port: parseInt(process.env.PURCHASE_SERVICE_PORT || '5057', 10),
       },
     },
