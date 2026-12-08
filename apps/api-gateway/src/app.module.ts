@@ -2,6 +2,7 @@ import { Module, MiddlewareConsumer, RequestMethod } from '@nestjs/common';
 import { APP_FILTER, APP_INTERCEPTOR } from '@nestjs/core';
 import { ClientsModule, Transport } from '@nestjs/microservices';
 import { AppController } from './app.controller.js';
+import { MediaController } from './media.controller.js';
 import { GlobalExceptionFilter } from './common/filters/global-exception.filter.js';
 import { LoggingInterceptor } from './common/interceptors/logging.interceptor.js';
 import { ContextMiddleware } from './common/middleware/context.middleware.js';
@@ -66,7 +67,7 @@ import { GoogleAuthModule } from './auth/google-auth.module.js';
     ]),
     GoogleAuthModule,
   ],
-  controllers: [AppController],
+  controllers: [AppController, MediaController],
   providers: [
     { provide: APP_FILTER, useClass: GlobalExceptionFilter },
     { provide: APP_INTERCEPTOR, useClass: LoggingInterceptor },

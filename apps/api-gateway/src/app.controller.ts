@@ -13,6 +13,9 @@ import {
 import { JwtAuthGuard } from './common/auth/jwt-auth.guard.js';
 import { MetricsAuthGuard } from './common/auth/metrics-auth.guard.js';
 import { ReadinessService } from './common/readiness.service.js';
+import { externalizePhotos } from './common/photo-storage.js';
+import { logger } from '@electronic-shop/logging';
+import { getGatewayPhotoStore, photoBaseUrl } from './media.controller.js';
 import { ClientProxy } from '@nestjs/microservices';
 import { firstValueFrom } from 'rxjs';
 import { getMetrics, recordCommandExecution, recordFinancialPostLatency } from '@electronic-shop/metrics';
@@ -567,6 +570,21 @@ export class AppController {
             );
           }
         }
+      }
+    }
+
+    // Photos arrive as data URLs; store them in R2 and pass on short URLs instead,
+    // so rows and list responses stay small.
+    const photoStore = !isPublic && req.user?.tenantId ? getGatewayPhotoStore() : null;
+    if (photoStore && payload && typeof payload === 'object') {
+      const result = await externalizePhotos(payload, {
+        tenantId: req.user.tenantId,
+        baseUrl: photoBaseUrl(req),
+        store: photoStore,
+        onError: (err) => logger.warn(`Photo upload failed for ${cmd}; keeping it inline: ${(err as Error)?.message}`),
+      });
+      if (result.stored || result.failed) {
+        logger.info(`${cmd}: ${result.stored} photo(s) stored, ${result.failed} kept inline`);
       }
     }
 

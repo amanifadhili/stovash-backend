@@ -6,6 +6,7 @@ export function isGatewayOwnedPath(url: string): boolean {
     url.startsWith('/health') ||
     url.startsWith('/ready') ||
     url.startsWith('/metrics') ||
-    url.startsWith('/docs')
+    url.startsWith('/docs') ||
+    url.startsWith('/media')
   );
 }
