@@ -51,6 +51,15 @@ describe('photo storage', () => {
     });
   });
 
+  it('keeps only the origin of the endpoint, so a pasted bucket path is ignored', () => {
+    const env = { S3_BUCKET: 'b', S3_ACCESS_KEY: 'a', S3_SECRET_KEY: 's' };
+    expect(
+      photoStorageConfigFromEnv({ ...env, S3_ENDPOINT: 'https://acct.r2.cloudflarestorage.com/electronic-shop-dev' })!.endpoint,
+    ).toBe('https://acct.r2.cloudflarestorage.com');
+    expect(photoStorageConfigFromEnv({ ...env, S3_ENDPOINT: 'http://127.0.0.1:9000/' })!.endpoint).toBe('http://127.0.0.1:9000');
+    expect(photoStorageConfigFromEnv(env)!.endpoint).toBeUndefined();
+  });
+
   it('accepts raster data URLs and rejects SVG and junk', () => {
     expect(parseImageDataUrl(JPEG)).toMatchObject({ mime: 'image/jpeg', ext: 'jpg' });
     expect(parseImageDataUrl(PNG)).toMatchObject({ ext: 'png' });

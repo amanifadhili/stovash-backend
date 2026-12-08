@@ -50,13 +50,27 @@ export function photoStorageConfigFromEnv(env: NodeJS.ProcessEnv = process.env):
   const secretAccessKey = env.S3_SECRET_KEY || env.AWS_SECRET_ACCESS_KEY;
   if (!bucket || !accessKeyId || !secretAccessKey) return null;
   return {
-    endpoint: env.S3_ENDPOINT || undefined,
+    endpoint: endpointOrigin(env.S3_ENDPOINT),
     // R2 ignores the region but the SDK requires one; 'auto' is what R2 documents.
     region: env.S3_REGION || env.AWS_REGION || 'auto',
     bucket,
     accessKeyId,
     secretAccessKey,
   };
+}
+
+/**
+ * R2's S3 endpoint is https://<account>.r2.cloudflarestorage.com. A bucket
+ * pasted onto the end (…/my-bucket) would be prefixed to every key, so only
+ * the origin is kept; the bucket always comes from S3_BUCKET.
+ */
+export function endpointOrigin(endpoint: string | undefined): string | undefined {
+  if (!endpoint) return undefined;
+  try {
+    return new URL(endpoint).origin;
+  } catch {
+    return endpoint;
+  }
 }
 
 export function isPhotoDataUrl(value: unknown): value is string {
