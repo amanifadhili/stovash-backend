@@ -8,6 +8,10 @@ export class GetStockUnitsPayload {
   status?: string[];
   search?: string;
   limit?: number;
+  /** Return per-status counts only, no units (cheap; for dashboards). */
+  countsOnly?: boolean;
+  /** false drops images stored inline as data: URLs (~20 KB each) from the units. Default true. */
+  includeImages?: boolean;
 }
 
 export class GetStockUnitsQuery {

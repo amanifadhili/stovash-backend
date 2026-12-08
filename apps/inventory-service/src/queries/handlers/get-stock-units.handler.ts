@@ -40,6 +40,33 @@ export class GetStockUnitsHandler implements IQueryHandler<GetStockUnitsQuery> {
         ];
       }
 
+      const liveScope = {
+        tenantId,
+        deletedAt: null,
+        ...(shopId ? { shopId } : {}),
+        status: { notIn: ['DISPOSED'] },
+      };
+
+      if (payload.countsOnly) {
+        const [statusRows, deviceStatusCounts] = await Promise.all([
+          prisma.inventoryItem.groupBy({ by: ['status'], where: liveScope, _count: { id: true } }),
+          this.deviceStatusCounts(liveScope),
+        ]);
+        const statusCounts = Object.fromEntries(statusRows.map((row) => [row.status, row._count.id]));
+        const count = statusRows.reduce((sum, row) => sum + row._count.id, 0);
+        return {
+          status: 'success',
+          traceId,
+          data: { groups: [], units: [], count, statusCounts, deviceStatusCounts },
+        };
+      }
+
+      const includeImages = payload.includeImages !== false;
+      const keepImage = (url: unknown): string | undefined => {
+        if (typeof url !== 'string' || !url) return undefined;
+        return !includeImages && url.startsWith('data:') ? undefined : url;
+      };
+
       const items = await prisma.inventoryItem.findMany({
         where,
         orderBy: [{ createdAt: 'desc' }],
@@ -83,31 +110,17 @@ export class GetStockUnitsHandler implements IQueryHandler<GetStockUnitsQuery> {
           totalCost,
           status: item.status,
           imageUrl:
-            item.imageUrl ||
-            (Array.isArray(item.images) && item.images[0]) ||
-            item.product?.imageUrl ||
-            (Array.isArray((item.product as any)?.images) && (item.product as any).images[0]) ||
-            undefined,
+            keepImage(item.imageUrl) ||
+            keepImage(Array.isArray(item.images) ? item.images[0] : undefined) ||
+            keepImage(item.product?.imageUrl) ||
+            keepImage(Array.isArray((item.product as any)?.images) ? (item.product as any).images[0] : undefined),
           images: [],
           sellingPrice: item.sellingPrice ?? item.product?.prices?.[0]?.sellingPrice ?? 0,
           specifications: item.specifications ?? item.product?.specifications ?? null,
         };
       });
 
-      const deviceCountRows = await prisma.inventoryItem.groupBy({
-        by: ['status'],
-        where: {
-          tenantId,
-          deletedAt: null,
-          ...(shopId ? { shopId } : {}),
-          status: { notIn: ['DISPOSED'] },
-          NOT: { product: { type: 'ACCESSORY' } },
-        },
-        _count: { id: true },
-      });
-      const deviceStatusCounts = Object.fromEntries(
-        deviceCountRows.map((row) => [row.status, row._count.id]),
-      );
+      const deviceStatusCounts = await this.deviceStatusCounts(liveScope);
 
       return {
         status: 'success',
@@ -122,5 +135,15 @@ export class GetStockUnitsHandler implements IQueryHandler<GetStockUnitsQuery> {
     } catch (error: any) {
       return { status: 'error', traceId, message: error.message || 'Failed to fetch stock units', errorCode: error.code || ErrorCode.INTERNAL_ERROR };
     }
+  }
+
+  /** Live device (non-accessory) units per status. */
+  private async deviceStatusCounts(liveScope: Record<string, unknown>): Promise<Record<string, number>> {
+    const rows = await prisma.inventoryItem.groupBy({
+      by: ['status'],
+      where: { ...liveScope, NOT: { product: { type: 'ACCESSORY' } } } as any,
+      _count: { id: true },
+    });
+    return Object.fromEntries(rows.map((row) => [row.status, row._count.id]));
   }
 }
