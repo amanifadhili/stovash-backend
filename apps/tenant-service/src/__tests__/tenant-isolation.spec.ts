@@ -64,11 +64,34 @@ describe('tenant-scoped reads ignore payload.tenantId', () => {
   });
 });
 
-describe('internal callers without a context tenant still work', () => {
-  it('GetTenantSubscription falls back to payload.tenantId', async () => {
+describe('callers without a verified tenant (e.g. Google users before onboarding)', () => {
+  // The gateway sets context.tenantId = user.tenantId, which is null for these users.
+  const noTenant = { tenantId: null, userId: 'google-user', traceId: 't-1' } as any;
+
+  it.each([
+    ['GetTenant', () => new GetTenantHandler(), () => prismaMock.tenant.findUnique],
+    ['GetTenantSubscription', () => new GetTenantSubscriptionHandler(), () => prismaMock.subscription.findUnique],
+    ['GetTenantShops', () => new GetTenantShopsHandler(), () => prismaMock.shop.findMany],
+    ['GetMyShops', () => new GetMyShopsHandler(), () => prismaMock.shop.findMany],
+    ['GetStaff', () => new GetStaffHandler(), () => prismaMock.staff.findMany],
+  ])('%s cannot reach another tenant through the payload', async (_name, make, query) => {
+    const res = await make().execute({ payload: hostile, context: noTenant } as any);
+    expect(res.status).toBe('error');
+    expect(query()).not.toHaveBeenCalled();
+  });
+
+  it('CreateShop cannot create a shop in another tenant', async () => {
+    const handler = new CreateShopHandler({ publish: jest.fn() } as any);
+    const res = await handler.execute({ payload: { ...hostile, name: 'Hijack' }, context: noTenant } as any);
+    expect(res.status).toBe('error');
+    expect(prismaMock.shop.create).not.toHaveBeenCalled();
+    expect(prismaMock.tenant.upsert).not.toHaveBeenCalled();
+  });
+
+  it('the gateway subscription check still works (tenant passed in context)', async () => {
     await new GetTenantSubscriptionHandler().execute({
       payload: { tenantId: MY_TENANT },
-      context: { traceId: 't-1' },
+      context: { tenantId: MY_TENANT, traceId: 't-1' },
     } as any);
     expect(prismaMock.subscription.findUnique.mock.calls[0][0].where.tenantId).toBe(MY_TENANT);
   });

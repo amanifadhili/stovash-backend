@@ -13,11 +13,51 @@ export class ManagePermissionsHandler implements ICommandHandler<ManagePermissio
     const { action, payload, context } = command;
     const traceId = context?.traceId || 'unknown';
     const actorId = context?.userId || 'system';
-    const tenantId = context?.tenantId || payload?.tenantId || 'system';
+    // Only the verified tenant from the gateway counts. Never fall back to the payload or to
+    // 'system' (the tenant that owns the shared built-in templates).
+    const tenantId: string | undefined = context?.tenantId;
 
     try {
+      if (!tenantId || tenantId === 'system') {
+        return {
+          status: 'error',
+          traceId,
+          message: 'Authenticated tenant context is required',
+          errorCode: ErrorCode.UNAUTHORIZED,
+        };
+      }
+
+      // Users and templates named in the payload must belong to the caller's tenant.
+      const targetUserId: string | undefined = payload?.targetUserId;
+      if (targetUserId) {
+        const target = await prisma.user.findUnique({ where: { id: targetUserId }, select: { tenantId: true } });
+        if (!target || target.tenantId !== tenantId) {
+          return { status: 'error', traceId, message: 'Target user not found', errorCode: ErrorCode.NOT_FOUND };
+        }
+      }
+
+      const templateId: string | undefined = payload?.templateId;
+      if (templateId) {
+        const owned = await prisma.permissionTemplate.findUnique({
+          where: { id: templateId },
+          select: { tenantId: true, isSystem: true },
+        });
+        if (!owned || (owned.tenantId !== tenantId && !owned.isSystem)) {
+          return { status: 'error', traceId, message: 'Permission template not found', errorCode: ErrorCode.NOT_FOUND };
+        }
+        if (owned.isSystem && (action === 'UpdatePermissionTemplate' || action === 'DeletePermissionTemplate')) {
+          return {
+            status: 'error',
+            traceId,
+            message: 'Built-in templates are shared by every business and cannot be changed. Create a custom template instead.',
+            errorCode: ErrorCode.FORBIDDEN,
+          };
+        }
+      }
+
       if (action === 'GetPermissionTemplates') {
         let templates = await prisma.permissionTemplate.findMany({
+          where: { OR: [{ tenantId }, { isSystem: true }] },
           include: {
             templatePermissions: true,
             _count: { select: { userTemplateAssignments: true } },
@@ -28,6 +68,7 @@ export class ManagePermissionsHandler implements ICommandHandler<ManagePermissio
           try {
             await seedPermissionsAndMigrateUsers(prisma);
             templates = await prisma.permissionTemplate.findMany({
+              where: { OR: [{ tenantId }, { isSystem: true }] },
               include: {
                 templatePermissions: true,
                 _count: { select: { userTemplateAssignments: true } },

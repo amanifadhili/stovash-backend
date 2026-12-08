@@ -167,4 +167,10 @@ describe('GetUsers', () => {
     await handler.execute({ payload: { tenantId: OTHER_TENANT }, context: ctx() } as any);
     expect(prismaMock.user.findMany.mock.calls[0][0].where.tenantId).toBe(MY_TENANT);
   });
+
+  it('a caller without a tenant cannot list another tenant through the payload', async () => {
+    const res = await handler.execute({ payload: { tenantId: OTHER_TENANT }, context: ctx({ tenantId: null }) } as any);
+    expect(res.status).toBe('error');
+    expect(prismaMock.user.findMany).not.toHaveBeenCalled();
+  });
 });

@@ -11,8 +11,9 @@ export class GetTenantShopsHandler extends BaseCommandHandler<GetTenantShopsComm
     const traceId = context?.traceId || 'unknown';
 
     try {
-      // The gateway sets context.tenantId from the verified user; never let the payload override it.
-      const tenantId = context?.tenantId || payload?.tenantId;
+      // Only the verified tenant from the gateway counts. No payload fallback: Google users who have
+      // not finished onboarding have no tenant, and must not be able to name someone else's.
+      const tenantId = context?.tenantId;
       if (!tenantId) {
         return {
           status: 'error',
